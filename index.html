@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>éå®æ½¡ç§å¯å¾å¨´ä½¸æ</title>
+<title>板块资金流向</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -132,36 +132,37 @@
 <body>
 <div class="header">
   <div class="date" id="dateText">--</div>
-  <div class="title">éå®æ½¡ç§å¯å¾å¨´ä½¸æ</div>
-  <div class="subtitle" id="timeText">éçºæµæ¶?..</div>
+  <div class="title">板块资金流向</div>
+  <div class="subtitle" id="timeText">加载中...</div>
 </div>
 <div class="stats-bar">
-  <span class="inflow">å¨´ä½¸åéå®æ½¡<br><span class="val" id="inflowCount">-</span></span>
-  <span class="outflow">å¨´ä½¸å­éå®æ½¡<br><span class="val" id="outflowCount">-</span></span>
-  <span>é¬è¯²å£æ£°?br><span class="val" id="totalNet" style="color:#c9d1d9">-</span></span>
+  <span class="inflow">流入板块<br><span class="val" id="inflowCount">-</span></span>
+  <span class="outflow">流出板块<br><span class="val" id="outflowCount">-</span></span>
+  <span>总净额<br><span class="val" id="totalNet" style="color:#c9d1d9">-</span></span>
 </div>
 <div class="main-grid">
   <div>
-    <div class="column-label inflow-label">ç§å¯å¾éâ¬å¨´ä½¸å</div>
+    <div class="column-label inflow-label">资金净流入</div>
     <div id="inflowList"></div>
   </div>
   <div>
-    <div class="column-label outflow-label">ç§å¯å¾éâ¬å¨´ä½¸å­</div>
+    <div class="column-label outflow-label">资金净流出</div>
     <div id="outflowList"></div>
   </div>
 </div>
 <div class="footer">
-  <span id="updateTime">--</span> &nbsp;|&nbsp; <span class="countdown" id="countdown">3:00</span> éåº¡åé?</div>
+  <span id="updateTime">--</span> &nbsp;|&nbsp; <span class="countdown" id="countdown">3:00</span> 后刷新
+</div>
 
 <script>
 const API_URL = "https://push2.eastmoney.com/api/qt/clist/get";
-const REFRESH_INTERVAL = 3 * 60; // 3éåæ
+const REFRESH_INTERVAL = 3 * 60; // 3分钟
 
 function formatAmount(num) {
   const yi = num / 1e8;
-  if (Math.abs(yi) >= 1) return yi.toFixed(2) + "æµ?;
+  if (Math.abs(yi) >= 1) return yi.toFixed(2) + "亿";
   const wan = num / 1e4;
-  return wan.toFixed(0) + "æ¶?;
+  return wan.toFixed(0) + "万";
 }
 
 async function fetchData() {
@@ -185,7 +186,7 @@ async function fetchData() {
   const data = await resp.json();
 
   if (!data || !data.data || !data.data.diff) {
-    throw new Error("éçåµé¾å³°å½æ¾¶è¾«è§¦");
+    throw new Error("数据获取失败");
   }
 
   return data.data.diff;
@@ -193,15 +194,15 @@ async function fetchData() {
 
 function render(items) {
   const now = new Date();
-  const dateStr = `${now.getMonth()+1}é?{now.getDate()}éî¦;
+  const dateStr = `${now.getMonth()+1}月${now.getDate()}日`;
   const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
 
   document.getElementById("dateText").textContent = dateStr;
-  document.getElementById("timeText").textContent = timeStr + " éå­æ";
+  document.getElementById("timeText").textContent = timeStr + " 更新";
 
   const sorted = [...items].sort((a, b) => (b.f62 || 0) - (a.f62 || 0));
   const inflows = sorted.filter(i => (i.f62 || 0) > 0);
-  const outflows = sorted.filter(i => (i.f62 || 0) < 0).reverse(); // æµ åº¡ãéæ¿ç¬éå§ãéå ¢ç²·çµç°â¬ç¡·ç´
+  const outflows = sorted.filter(i => (i.f62 || 0) < 0).reverse(); // 从大到小显示（绝对值）
 
   document.getElementById("inflowCount").textContent = inflows.length;
   document.getElementById("outflowCount").textContent = outflows.length;
@@ -218,7 +219,7 @@ function render(items) {
       <span class="amount">+${formatAmount(item.f62)}</span>
     </div>`;
   });
-  if (inflows.length === 0) inflowHTML = '<div style="text-align:center;color:#484f58;padding:12px;">é?/div>';
+  if (inflows.length === 0) inflowHTML = '<div style="text-align:center;color:#484f58;padding:12px;">无</div>';
 
   let outflowHTML = "";
   outflows.forEach((item, i) => {
@@ -228,11 +229,11 @@ function render(items) {
       <span class="amount">${formatAmount(item.f62)}</span>
     </div>`;
   });
-  if (outflows.length === 0) outflowHTML = '<div style="text-align:center;color:#484f58;padding:12px;">é?/div>';
+  if (outflows.length === 0) outflowHTML = '<div style="text-align:center;color:#484f58;padding:12px;">无</div>';
 
   document.getElementById("inflowList").innerHTML = inflowHTML;
   document.getElementById("outflowList").innerHTML = outflowHTML;
-  document.getElementById("updateTime").textContent = "éå­ææµ?" + timeStr;
+  document.getElementById("updateTime").textContent = "更新于 " + timeStr;
 }
 
 let countdown = REFRESH_INTERVAL;
@@ -250,17 +251,18 @@ async function loadData() {
     render(items);
     countdown = REFRESH_INTERVAL;
   } catch (e) {
-    document.getElementById("timeText").textContent = "éçåµéçºæµæ¾¶è¾«è§¦éå²â¢éåº¨å¸ç?;
+    document.getElementById("timeText").textContent = "数据加载失败，稍后重试";
     console.error(e);
   }
 }
 
-// éæ¿îéçºæµ
+// 初始加载
 loadData();
 
-// éæî¸é?setInterval(updateCountdown, 1000);
+// 倒计时
+setInterval(updateCountdown, 1000);
 
-// ç¹æ°­æ¤ééæ
+// 定时刷新
 setInterval(loadData, REFRESH_INTERVAL * 1000);
 </script>
 </body>
