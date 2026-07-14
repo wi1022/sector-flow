@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>éå®æ½¡ç§å¯å¾å¨´ä½¸æ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #0d1117;
+    color: #c9d1d9;
+    min-height: 100vh;
+    padding: 8px;
+  }
+  .header {
+    text-align: center;
+    padding: 10px 0 6px;
+    border-bottom: 1px solid #21262d;
+    margin-bottom: 8px;
+  }
+  .header .date {
+    font-size: 14px;
+    color: #8b949e;
+  }
+  .header .title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #f0f6fc;
+    margin-top: 2px;
+  }
+  .header .subtitle {
+    font-size: 12px;
+    color: #58a6ff;
+  }
+  .stats-bar {
+    display: flex;
+    justify-content: space-around;
+    padding: 8px 0;
+    font-size: 13px;
+    color: #8b949e;
+    border-bottom: 1px solid #21262d;
+    margin-bottom: 8px;
+  }
+  .stats-bar span { text-align: center; }
+  .stats-bar .val { font-size: 16px; font-weight: 700; }
+  .stats-bar .inflow .val { color: #f85149; }
+  .stats-bar .outflow .val { color: #3fb950; }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .column-label {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 4px;
+    text-align: center;
+    margin-bottom: 2px;
+  }
+  .inflow-label { background: rgba(248,81,73,0.15); color: #f85149; }
+  .outflow-label { background: rgba(63,185,80,0.15); color: #3fb950; }
+  .sector-item {
+    display: flex;
+    align-items: center;
+    padding: 5px 6px;
+    margin-bottom: 3px;
+    border-radius: 4px;
+    font-size: 12px;
+    background: #161b22;
+    gap: 6px;
+  }
+  .sector-item .idx {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .inflow .idx { background: rgba(248,81,73,0.2); color: #f85149; }
+  .outflow .idx { background: rgba(63,185,80,0.2); color: #3fb950; }
+  .sector-item .name {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #c9d1d9;
+  }
+  .sector-item .amount {
+    font-weight: 600;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+  .inflow .amount { color: #f85149; }
+  .outflow .amount { color: #3fb950; }
+  .footer {
+    text-align: center;
+    padding: 12px 0 8px;
+    font-size: 11px;
+    color: #484f58;
+    border-top: 1px solid #21262d;
+    margin-top: 10px;
+  }
+  .footer .countdown { color: #58a6ff; }
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: #8b949e;
+  }
+  .error {
+    text-align: center;
+    padding: 40px;
+    color: #f85149;
+  }
+  .spinner {
+    display: inline-block;
+    width: 24px; height: 24px;
+    border: 2px solid #30363d;
+    border-top-color: #58a6ff;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    margin-bottom: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="date" id="dateText">--</div>
+  <div class="title">éå®æ½¡ç§å¯å¾å¨´ä½¸æ</div>
+  <div class="subtitle" id="timeText">éçºæµæ¶?..</div>
+</div>
+<div class="stats-bar">
+  <span class="inflow">å¨´ä½¸åéå®æ½¡<br><span class="val" id="inflowCount">-</span></span>
+  <span class="outflow">å¨´ä½¸å­éå®æ½¡<br><span class="val" id="outflowCount">-</span></span>
+  <span>é¬è¯²å£æ£°?br><span class="val" id="totalNet" style="color:#c9d1d9">-</span></span>
+</div>
+<div class="main-grid">
+  <div>
+    <div class="column-label inflow-label">ç§å¯å¾éâ¬å¨´ä½¸å</div>
+    <div id="inflowList"></div>
+  </div>
+  <div>
+    <div class="column-label outflow-label">ç§å¯å¾éâ¬å¨´ä½¸å­</div>
+    <div id="outflowList"></div>
+  </div>
+</div>
+<div class="footer">
+  <span id="updateTime">--</span> &nbsp;|&nbsp; <span class="countdown" id="countdown">3:00</span> éåº¡åé?</div>
+
+<script>
+const API_URL = "https://push2.eastmoney.com/api/qt/clist/get";
+const REFRESH_INTERVAL = 3 * 60; // 3éåæ
+
+function formatAmount(num) {
+  const yi = num / 1e8;
+  if (Math.abs(yi) >= 1) return yi.toFixed(2) + "æµ?;
+  const wan = num / 1e4;
+  return wan.toFixed(0) + "æ¶?;
+}
+
+async function fetchData() {
+  const params = new URLSearchParams({
+    pn: "1",
+    pz: "100",
+    po: "1",
+    np: "1",
+    ut: "b2884a393a59ad64002292a3e90d46a5",
+    fltt: "2",
+    invt: "2",
+    fid: "f62",
+    fs: "m:90+t:2",
+    fields: "f12,f14,f2,f3,f62,f184,f66,f69,f72,f75,f78,f81,f84,f87,f204,f205,f124",
+    _: Date.now()
+  });
+
+  const resp = await fetch(API_URL + "?" + params.toString(), {
+    headers: { "Referer": "https://data.eastmoney.com/" }
+  });
+  const data = await resp.json();
+
+  if (!data || !data.data || !data.data.diff) {
+    throw new Error("éçåµé¾å³°å½æ¾¶è¾«è§¦");
+  }
+
+  return data.data.diff;
+}
+
+function render(items) {
+  const now = new Date();
+  const dateStr = `${now.getMonth()+1}é?{now.getDate()}éî¦;
+  const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+
+  document.getElementById("dateText").textContent = dateStr;
+  document.getElementById("timeText").textContent = timeStr + " éå­æ";
+
+  const sorted = [...items].sort((a, b) => (b.f62 || 0) - (a.f62 || 0));
+  const inflows = sorted.filter(i => (i.f62 || 0) > 0);
+  const outflows = sorted.filter(i => (i.f62 || 0) < 0).reverse(); // æµ åº¡ãéæ¿ç¬éå§ãéå ¢ç²·çµç°â¬ç¡·ç´
+
+  document.getElementById("inflowCount").textContent = inflows.length;
+  document.getElementById("outflowCount").textContent = outflows.length;
+
+  const totalNet = sorted.reduce((s, i) => s + (i.f62 || 0), 0);
+  document.getElementById("totalNet").textContent = formatAmount(totalNet);
+  document.getElementById("totalNet").style.color = totalNet >= 0 ? "#f85149" : "#3fb950";
+
+  let inflowHTML = "";
+  inflows.forEach((item, i) => {
+    inflowHTML += `<div class="sector-item inflow">
+      <span class="idx">${i+1}</span>
+      <span class="name">${item.f14 || ""}</span>
+      <span class="amount">+${formatAmount(item.f62)}</span>
+    </div>`;
+  });
+  if (inflows.length === 0) inflowHTML = '<div style="text-align:center;color:#484f58;padding:12px;">é?/div>';
+
+  let outflowHTML = "";
+  outflows.forEach((item, i) => {
+    outflowHTML += `<div class="sector-item outflow">
+      <span class="idx">${i+1}</span>
+      <span class="name">${item.f14 || ""}</span>
+      <span class="amount">${formatAmount(item.f62)}</span>
+    </div>`;
+  });
+  if (outflows.length === 0) outflowHTML = '<div style="text-align:center;color:#484f58;padding:12px;">é?/div>';
+
+  document.getElementById("inflowList").innerHTML = inflowHTML;
+  document.getElementById("outflowList").innerHTML = outflowHTML;
+  document.getElementById("updateTime").textContent = "éå­ææµ?" + timeStr;
+}
+
+let countdown = REFRESH_INTERVAL;
+function updateCountdown() {
+  countdown--;
+  if (countdown <= 0) countdown = REFRESH_INTERVAL;
+  const m = Math.floor(countdown / 60);
+  const s = countdown % 60;
+  document.getElementById("countdown").textContent = `${m}:${s.toString().padStart(2,'0')}`;
+}
+
+async function loadData() {
+  try {
+    const items = await fetchData();
+    render(items);
+    countdown = REFRESH_INTERVAL;
+  } catch (e) {
+    document.getElementById("timeText").textContent = "éçåµéçºæµæ¾¶è¾«è§¦éå²â¢éåº¨å¸ç?;
+    console.error(e);
+  }
+}
+
+// éæ¿îéçºæµ
+loadData();
+
+// éæî¸é?setInterval(updateCountdown, 1000);
+
+// ç¹æ°­æ¤ééæ
+setInterval(loadData, REFRESH_INTERVAL * 1000);
+</script>
+</body>
+</html>
